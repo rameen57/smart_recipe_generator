@@ -1,123 +1,65 @@
-# smart_recipe_generator
-import streamlit as st
-import os
-import requests
-from dotenv import load_dotenv
+# Smart Recipe Generator
 
-# Load environment variables
-load_dotenv()
+Streamlit app that generates a recipe from the ingredients you have and a chosen cuisine, using the Groq API.
 
-# Get API keys and URLs from .env file
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-GROQ_API_URL = os.getenv("GROQ_API_URL")
+## Features
 
-# File paths for storing recipes and recipe names
-RECIPES_FILE = "recipes.txt"
-RECIPES_NAME_FILE = "recipes_name.txt"
+- Enter comma-separated ingredients and choose a cuisine (Italian, Indian, Chinese, Mexican, or American).
+- Sends a prompt to Groq and displays the generated recipe.
+- Saves generated recipes in `recipes.txt` and their names in `recipes_name.txt`.
 
-# Streamlit UI
-st.title('🌟 Smart Recipe Generator 🌟')
-st.write("Welcome! Let's generate some delicious recipes. 🥘")
+## Repository contents
 
-# User input for ingredients
-ingredients = st.text_input("Add ingredients (comma-separated): 🥦🍅🥩")
+```
+app.py              # Streamlit application
+requirements.txt    # streamlit, python-dotenv, requests
+recipes.txt         # saved recipes
+recipes_name.txt    # saved recipe names
+.gitignore          # ignores .env, virtual environments and Python caches
+```
 
-# User input for selecting cuisine
-cuisine_options = ["Italian", "Indian", "Chinese", "Mexican", "American"]
-cuisine = st.selectbox("Select Cuisine: 🌍", cuisine_options)
+## Requirements
 
-# Initialize session state for generated recipe
-if 'generated_recipe' not in st.session_state:
-    st.session_state.generated_recipe = None
+- Python 3.10 or newer
+- Visual Studio Code (Python extension recommended)
+- A Groq API key from the Groq console
 
-# Button to find recipes
-if st.button("Find Recipes 🔍"):
-    if ingredients:
-        # Prepare the request body
-        messages = [
-            {"role": "user", "content": f"Generate a recipe using the following ingredients: {ingredients} and cuisine: {cuisine}."}
-        ]
-        payload = {
-            "model": "gemma2-9b-it",  # Choose the appropriate model ID from your GROQ documentation
-            "messages": messages
-        }
+## How to run in VS Code
 
-        # Set the headers for the request
-        headers = {
-            "Authorization": f"Bearer {GROQ_API_KEY}",
-            "Content-Type": "application/json"
-        }
+1. Clone and open the project:
 
-        # Make the API request
-        response = requests.post(GROQ_API_URL, json=payload, headers=headers)
+   ```bash
+   git clone https://github.com/rameen57/smart_recipe_generator.git
+   cd smart_recipe_generator
+   code .
+   ```
 
-        # Check the response status
-        if response.status_code == 200:
-            # Extract recipe from response
-            recipe_data = response.json()
-            st.session_state.generated_recipe = recipe_data.get('choices')[0].get('message').get('content')
+2. Create a file named `.env` in the project folder (next to `app.py`):
 
-            # Display the fetched recipe
-            st.success("Here's a delicious recipe for you! 🍽️")
-            st.write(st.session_state.generated_recipe)
-        else:
-            st.error(f"⚠️ Failed to fetch recipes. Status code: {response.status_code}")
-            st.write("⚠️ No recipes found.")
-    else:
-        st.warning("Please enter some ingredients to find recipes.")
+   ```dotenv
+   GROQ_API_KEY=your_key_here
+   GROQ_API_URL=https://api.groq.com/openai/v1/chat/completions
+   ```
 
-# Button to save the recipe
-if st.button("Save Recipe 💾"):
-    if st.session_state.generated_recipe:
-        recipe_name = st.session_state.generated_recipe.split('\n')[0]  # Get the first line as the recipe name
+3. Open the integrated terminal (**Terminal > New Terminal**) and run:
 
-        # Save recipe name to recipes_name.txt with UTF-8 encoding
-        with open(RECIPES_NAME_FILE, "a", encoding="utf-8") as name_file:
-            name_file.write(recipe_name + "\n")
+   ```bash
+   python -m venv .venv
+   # Windows PowerShell:
+   .\.venv\Scripts\Activate.ps1
+   # macOS/Linux:
+   # source .venv/bin/activate
+   python -m pip install -r requirements.txt
+   streamlit run app.py
+   ```
 
-        # Save full recipe to recipes.txt with a clear format and UTF-8 encoding
-        with open(RECIPES_FILE, "a", encoding="utf-8") as recipe_file:
-            recipe_file.write(st.session_state.generated_recipe.strip() + "\n\n")  # Ensure recipes are separated by a newline
+   If PowerShell blocks the activation script, run `.venv\Scripts\activate` in Command Prompt instead, or run the commands with `.venv\Scripts\python.exe` directly.
 
-        st.success(f"Recipe '{recipe_name}' saved successfully! 🎉")
-    else:
-        st.warning("No recipe to save. Please generate a recipe first.")
+4. Open the URL Streamlit prints (default: <http://localhost:8501>).
 
-# Function to delete a recipe from both files
-def delete_recipe(selected_recipe_name):
-    # Read all recipes from recipes.txt
-    with open(RECIPES_FILE, "r", encoding="utf-8") as file:
-        recipes = file.read().strip().split("\n\n")  # Split the file into individual recipes
+## Notes
 
-    # Filter out the recipe to be deleted
-    new_recipes = [recipe for recipe in recipes if not recipe.startswith(selected_recipe_name)]
-
-    # Write the updated recipes back to recipes.txt with UTF-8 encoding
-    with open(RECIPES_FILE, "w", encoding="utf-8") as file:
-        file.write("\n\n".join(new_recipes).strip() + "\n\n")  # Ensure recipes are separated by double newline
-
-    # Remove the recipe name from recipes_name.txt
-    with open(RECIPES_NAME_FILE, "r", encoding="utf-8") as name_file:
-        recipe_names = name_file.readlines()
-
-    # Filter out the selected recipe name
-    updated_names = [name.strip() for name in recipe_names if name.strip() != selected_recipe_name]
-
-    # Write the updated names back to recipes_name.txt with UTF-8 encoding
-    with open(RECIPES_NAME_FILE, "w", encoding="utf-8") as name_file:
-        for name in updated_names:
-            name_file.write(name + "\n")
-
-    st.success(f"Recipe '{selected_recipe_name}' deleted successfully! ❌")
-
-# Display saved recipes for deletion
-st.write("Your Saved Recipes 📚")
-
-# Load the recipe names from recipes_name.txt
-if os.path.exists(RECIPES_NAME_FILE):
-    with open(RECIPES_NAME_FILE, "r", encoding="utf-8") as name_file:
-        saved_recipe_names = [name.strip() for name in name_file.readlines()]
-
-    if saved_recipe_names:
-        # Let the user select a recipe to delete
-        selected_recipe = st.selectbox("Select a recipe to delete:", saved_recipe_names)
+- Never commit `.env`. It is listed in `.gitignore`; use a placeholder or `.env.example` if you share configuration.
+- If you previously committed or shared a Groq API key, revoke it in the Groq console and create a new key.
+- The model is hardcoded as `gemma2-9b-it` in `app.py`. If Groq reports that the model is unavailable or decommissioned, change the `"model"` value in `app.py` to a model currently listed in the Groq console.
+- The app requires an internet connection and a valid Groq API key.
